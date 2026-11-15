@@ -101,8 +101,8 @@ namespace SkyrimNetDiaries::NpcDiaries {
 
         const SkyrimNetSetting* FindSkyrimNetSetting(std::string_view a_key) {
             if (a_key.empty()) return nullptr;
-            for (const auto& s : kSkyrimNetSettings) {
-                if (s.key == a_key) return &s;
+            for (const auto& s : kSkyrimNetSettings) {  // any case, as the MCM's keys can arrive (FindNpcSetting)
+                if (s.key.size() == a_key.size() && _strnicmp(s.key.data(), a_key.data(), a_key.size()) == 0) return &s;
             }
             return nullptr;
         }

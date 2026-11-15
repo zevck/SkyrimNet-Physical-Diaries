@@ -121,10 +121,11 @@ namespace SkyrimNetDiaries::PapyrusAPI {
         return affected >= 0;
     }
 
-    // NPC diaries (docs/NPC_DIARIES.md): the [NpcDiaries] setting with this key, or null.
+    // NPC diaries (docs/NPC_DIARIES.md): the [NpcDiaries] setting with this key, or null.  Any case: the
+    // game's string cache hands back the casing first stored ("enabled" from another script).
     const SkyrimNetDiaries::Config::IntSetting* FindNpcSetting(const RE::BSFixedString& key) {
         for (const auto& s : SkyrimNetDiaries::Config::kIntSettings) {
-            if (std::string_view(s.section) == "NpcDiaries" && std::string_view(key.c_str()) == s.key) return &s;
+            if (std::string_view(s.section) == "NpcDiaries" && _stricmp(key.c_str(), s.key) == 0) return &s;
         }
         return nullptr;
     }
