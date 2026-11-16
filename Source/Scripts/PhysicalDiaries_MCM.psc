@@ -31,8 +31,8 @@ string Function CheckWritingKey(int value)       global native  ; "": Ink & Quil
 string Function GetFontFace()                    global native
        Function SetFontFace(string value)        global native
 Function RefreshSkyrimNetSettings() global native  ; read SkyrimNet's diary settings again (on open)
-; [NpcDiaries] settings by key: Enabled, DailyRandom, RunHour, CloseBoost; and SkyrimNet's own diary
-; settings, SkyrimNetDiaries and SkyrimNetDayBoundary (changed in SkyrimNet's config)
+; [NpcDiaries] settings by key: Enabled, DailyRandom, RunHour, CloseBoost, DailyWriters, UniqueOnly;
+; and SkyrimNet's own diary settings, SkyrimNetDiaries and SkyrimNetDayBoundary (changed in SkyrimNet's config)
 int  Function GetNpcSetting(string key)          global native
      Function SetNpcSetting(string key, int value) global native
 ; This save's NPCs who write every day, in the order added.  Add: 1 added, 0 already there, -1 can't.
@@ -40,6 +40,15 @@ bool     Function IsDailyWriter(Actor akActor)     global native
 int      Function AddDailyWriter(Actor akActor)    global native
 string[] Function GetDailyWriterNames()            global native
          Function RemoveDailyWriter(int index)     global native
+; The NPCs and factions never picked at random, in the INI (every save).  Add: 1 added, 0 already there, -1 can't.
+bool     Function IsNeverWrite(Actor akActor)      global native
+int      Function AddNeverWrite(Actor akActor)     global native
+string[] Function GetNeverWriteNames()             global native
+         Function RemoveNeverWrite(int index)      global native
+; A faction by its editor ID: -1 when no faction has it.
+int      Function AddNeverWriteFaction(string editorId) global native
+string[] Function GetNeverWriteFactions()          global native
+         Function RemoveNeverWriteFaction(int index) global native
 
 ; ======== Option handles ========
 int oidEntriesPerVolume  = -1
@@ -62,12 +71,23 @@ int oidSkyrimNetDiaries   = -1
 int oidSkyrimNetDayBound  = -1
 int oidNpcDailyWriters   = -1
 int oidAddTarget         = -1
+int oidNpcUniqueOnly     = -1
+int oidAddNeverWrite     = -1
+int oidAddFaction        = -1
 
 ; The Daily Writers page: each writer's option and name, in the order added, and the NPC in the crosshair.
 int[] _writerOids
 string[] _writerNames
 int _writerCount = 0
 Actor _target
+
+; The Never Write page, the same way, its factions too.
+int[] _neverOids
+string[] _neverNames
+int _neverCount = 0
+int[] _factionOids
+string[] _factionNames
+int _factionCount = 0
 
 ; Font presets
 string[] _fontValues
@@ -98,12 +118,13 @@ event OnConfigInit()
     _fontDisplayNames[2] = "Book"
 endevent
 
-; Also on open: OnConfigInit runs once per save, so a save made before the Daily Writers page needs it here.
+; Also on open: OnConfigInit runs once per save, so a save made before the newer pages needs it here.
 function SetPages()
-    Pages    = new string[3]
+    Pages    = new string[4]
     Pages[0] = "$SNPD_PageSettings"
     Pages[1] = "$SNPD_PageDailyWriters"
-    Pages[2] = "$SNPD_PageMaintenance"
+    Pages[2] = "$SNPD_PageNeverWrite"
+    Pages[3] = "$SNPD_PageMaintenance"
 endfunction
 
 event OnConfigOpen()
@@ -177,13 +198,20 @@ event OnPageReset(string page)
     oidSkyrimNetDayBound = -1
     oidNpcDailyWriters  = -1
     oidAddTarget        = -1
+    oidNpcUniqueOnly    = -1
+    oidAddNeverWrite    = -1
+    oidAddFaction       = -1
     _writerCount        = 0
+    _neverCount         = 0
+    _factionCount       = 0
 
     if page == Pages[0]
         RenderSettingsPage()
     elseif page == Pages[1]
         RenderDailyWritersPage()
     elseif page == Pages[2]
+        RenderNeverWritePage()
+    elseif page == Pages[3]
         RenderMaintenancePage()
     endif
 endevent
@@ -254,6 +282,55 @@ function RenderDailyWritersPage()
     endwhile
 endfunction
 
+; The switch, the add button and the faction text box, then the factions and the NPCs, each under a header, two to
+; a row (selecting one asks to remove it).  SkyUI shows 128 options a page: at most 24 factions and 94 NPCs.
+function RenderNeverWritePage()
+    SetCursorFillMode(LEFT_TO_RIGHT)
+    oidNpcUniqueOnly = AddToggleOption("$SNPD_NpcUniqueOnly", GetNpcSetting("UniqueOnly") != 0)
+    AddEmptyOption()
+    _target = Game.GetCurrentCrosshairRef() as Actor
+    if _target == Game.GetPlayer()
+        _target = None
+    endif
+    if _target && !IsNeverWrite(_target)
+        oidAddNeverWrite = AddTextOption("$SNPD_AddTarget", _target.GetDisplayName())
+    else
+        oidAddNeverWrite = AddTextOption("$SNPD_AddTarget", "", OPTION_FLAG_DISABLED)
+    endif
+    oidAddFaction = AddInputOption("$SNPD_AddFaction", "")
+
+    AddHeaderOption("$SNPD_HeaderNeverWriteFactions")
+    AddHeaderOption("")
+    _factionNames = GetNeverWriteFactions()
+    _factionOids = new int[24]
+    _factionCount = _factionNames.Length
+    if _factionCount > 24
+        _factionCount = 24
+    endif
+    int i = 0
+    while i < _factionCount
+        _factionOids[i] = AddTextOption(_factionNames[i], "")
+        i += 1
+    endwhile
+    if _factionCount % 2 == 1
+        AddEmptyOption()
+    endif
+
+    AddHeaderOption("$SNPD_HeaderNeverWriteNpcs")
+    AddHeaderOption("")
+    _neverNames = GetNeverWriteNames()
+    _neverOids = new int[94]
+    _neverCount = _neverNames.Length
+    if _neverCount > 94
+        _neverCount = 94
+    endif
+    i = 0
+    while i < _neverCount
+        _neverOids[i] = AddTextOption(_neverNames[i], "")
+        i += 1
+    endwhile
+endfunction
+
 function RenderMaintenancePage()
     AddHeaderOption("$SNPD_HeaderMaintenance")
     oidResetAll = AddTextOption("$SNPD_ResetAllDiaries", "")
@@ -316,12 +393,44 @@ event OnOptionSelect(int oid)
         if AddDailyWriter(_target) >= 0
             ForcePageReset()
         endif
+    elseif oid == oidNpcUniqueOnly
+        bool newVal = GetNpcSetting("UniqueOnly") == 0
+        SetNpcSetting("UniqueOnly", newVal as int)
+        SetToggleOptionValue(oid, newVal)
+    elseif oid == oidAddNeverWrite
+        if AddNeverWrite(_target) >= 0
+            ForcePageReset()
+        else
+            ShowMessage("$SNPD_NeverWriteCant", false, "$SNPD_OK")
+        endif
     else
         int i = 0
         while i < _writerCount
             if _writerOids[i] == oid
                 if ShowMessage("$SNPD_RemoveWriter{" + _writerNames[i] + "}", true, "$SNPD_Confirm", "$SNPD_Cancel")
                     RemoveDailyWriter(i)
+                    ForcePageReset()
+                endif
+                return
+            endif
+            i += 1
+        endwhile
+        i = 0
+        while i < _neverCount
+            if _neverOids[i] == oid
+                if ShowMessage("$SNPD_RemoveNeverWrite{" + _neverNames[i] + "}", true, "$SNPD_Confirm", "$SNPD_Cancel")
+                    RemoveNeverWrite(i)
+                    ForcePageReset()
+                endif
+                return
+            endif
+            i += 1
+        endwhile
+        i = 0
+        while i < _factionCount
+            if _factionOids[i] == oid
+                if ShowMessage("$SNPD_RemoveNeverWriteFaction{" + _factionNames[i] + "}", true, "$SNPD_Confirm", "$SNPD_Cancel")
+                    RemoveNeverWriteFaction(i)
                     ForcePageReset()
                 endif
                 return
@@ -348,6 +457,23 @@ event OnOptionMenuAccept(int oid, int idx)
         _fontIndex = idx
         SetFontFace(_fontValues[idx])
         SetMenuOptionValue(oidFontFace, _fontDisplayNames[idx])
+    endif
+endevent
+
+; ======== Text input (a faction's editor ID) ========
+
+event OnOptionInputOpen(int oid)
+    SetInputDialogStartText("")
+endevent
+
+event OnOptionInputAccept(int oid, string text)
+    if oid != oidAddFaction || text == ""
+        return
+    endif
+    if AddNeverWriteFaction(text) < 0
+        ShowMessage("$SNPD_FactionNotFound{" + text + "}", false, "$SNPD_OK")
+    else
+        ForcePageReset()
     endif
 endevent
 
@@ -483,8 +609,18 @@ event OnOptionHighlight(int oid)
         SetInfoText("$SNPD_TipNpcDailyWriters")
     elseif oid == oidAddTarget
         SetInfoText("$SNPD_TipAddTarget")
+    elseif oid == oidNpcUniqueOnly
+        SetInfoText("$SNPD_TipNpcUniqueOnly")
+    elseif oid == oidAddNeverWrite
+        SetInfoText("$SNPD_TipAddNeverWrite")
+    elseif oid == oidAddFaction
+        SetInfoText("$SNPD_TipAddFaction")
     elseif _writerCount > 0 && _writerOids.Find(oid) >= 0 && _writerOids.Find(oid) < _writerCount
         SetInfoText("$SNPD_TipWriterRemove")
+    elseif _neverCount > 0 && _neverOids.Find(oid) >= 0 && _neverOids.Find(oid) < _neverCount
+        SetInfoText("$SNPD_TipNeverWriteRemove")
+    elseif _factionCount > 0 && _factionOids.Find(oid) >= 0 && _factionOids.Find(oid) < _factionCount
+        SetInfoText("$SNPD_TipNeverWriteFactionRemove")
     endif
 endevent
 
@@ -545,6 +681,9 @@ event OnOptionDefault(int oid)
         SetToggleOptionValue(oid, true)
     elseif oid == oidSkyrimNetDayBound
         SetNpcSetting("SkyrimNetDayBoundary", 1)
+        SetToggleOptionValue(oid, true)
+    elseif oid == oidNpcUniqueOnly
+        SetNpcSetting("UniqueOnly", 1)
         SetToggleOptionValue(oid, true)
     endif
 endevent

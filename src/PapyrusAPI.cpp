@@ -24,6 +24,7 @@
 #include "Database.h"
 #include "DiaryDB.h"
 #include "DiaryTheftHandler.h"
+#include "NeverWrite.h"
 #include "NpcDiaries.h"
 #include "VolumeSync.h"
 #include "WritingMode.h"
@@ -129,6 +130,7 @@ namespace SkyrimNetDiaries::PapyrusAPI {
         }
         return nullptr;
     }
+
     std::int32_t MCM_GetNpcSetting(RE::StaticFunctionTag*, RE::BSFixedString key) {
         if (const auto skyrimNet = SkyrimNetDiaries::NpcDiaries::GetSkyrimNetDiarySetting(key.c_str())) return *skyrimNet;
         const auto* s = FindNpcSetting(key);
@@ -143,6 +145,7 @@ namespace SkyrimNetDiaries::PapyrusAPI {
         if (!s) return;
         auto* config = SkyrimNetDiaries::Config::GetSingleton();
         config->Set(*s, static_cast<int>(v));
+        SKSE::log::info("[NpcDiaries] {} = {} (MCM)", s->key, config->Get(*s));
         config->Save();
     }
 
@@ -159,6 +162,16 @@ namespace SkyrimNetDiaries::PapyrusAPI {
     void MCM_RemoveDailyWriter(RE::StaticFunctionTag*, std::int32_t index) {
         SkyrimNetDiaries::NpcDiaries::RemoveDailyWriter(index);
     }
+
+    // The Never Write NPCs and factions, in the INI (every save; docs/NPC_DIARIES.md#never-write).
+    namespace NW = SkyrimNetDiaries::NeverWrite;
+    bool MCM_IsNeverWrite(RE::StaticFunctionTag*, RE::Actor* actor) { return NW::IsListed(actor); }
+    std::int32_t MCM_AddNeverWrite(RE::StaticFunctionTag*, RE::Actor* actor) { return NW::AddNpc(actor); }
+    std::vector<std::string> MCM_GetNeverWriteNames(RE::StaticFunctionTag*) { return NW::NpcNames(); }
+    void MCM_RemoveNeverWrite(RE::StaticFunctionTag*, std::int32_t index) { NW::RemoveNpc(index); }
+    std::int32_t MCM_AddNeverWriteFaction(RE::StaticFunctionTag*, RE::BSFixedString editorId) { return NW::AddFaction(editorId.c_str()); }
+    std::vector<std::string> MCM_GetNeverWriteFactions(RE::StaticFunctionTag*) { return NW::FactionNames(); }
+    void MCM_RemoveNeverWriteFaction(RE::StaticFunctionTag*, std::int32_t index) { NW::RemoveFaction(index); }
 
 
     void MCM_RefreshSkyrimNetSettings(RE::StaticFunctionTag*) { SkyrimNetDiaries::NpcDiaries::RefreshSkyrimNetSettings(); }
@@ -280,6 +293,13 @@ namespace SkyrimNetDiaries::PapyrusAPI {
         a_vm->RegisterFunction("AddDailyWriter",       "PhysicalDiaries_MCM", MCM_AddDailyWriter);
         a_vm->RegisterFunction("GetDailyWriterNames",  "PhysicalDiaries_MCM", MCM_GetDailyWriterNames);
         a_vm->RegisterFunction("RemoveDailyWriter",    "PhysicalDiaries_MCM", MCM_RemoveDailyWriter);
+        a_vm->RegisterFunction("IsNeverWrite",         "PhysicalDiaries_MCM", MCM_IsNeverWrite);
+        a_vm->RegisterFunction("AddNeverWrite",        "PhysicalDiaries_MCM", MCM_AddNeverWrite);
+        a_vm->RegisterFunction("GetNeverWriteNames",   "PhysicalDiaries_MCM", MCM_GetNeverWriteNames);
+        a_vm->RegisterFunction("RemoveNeverWrite",     "PhysicalDiaries_MCM", MCM_RemoveNeverWrite);
+        a_vm->RegisterFunction("AddNeverWriteFaction", "PhysicalDiaries_MCM", MCM_AddNeverWriteFaction);
+        a_vm->RegisterFunction("GetNeverWriteFactions", "PhysicalDiaries_MCM", MCM_GetNeverWriteFactions);
+        a_vm->RegisterFunction("RemoveNeverWriteFaction", "PhysicalDiaries_MCM", MCM_RemoveNeverWriteFaction);
         a_vm->RegisterFunction("SetNpcSetting",        "PhysicalDiaries_MCM", MCM_SetNpcSetting);
 
         // MCM Debug log

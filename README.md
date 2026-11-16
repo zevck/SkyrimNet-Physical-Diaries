@@ -18,7 +18,7 @@ When a diary fills up, it seals itself and a fresh volume begins. Sealed volumes
 Stealing an NPC's diary has consequences. The NPC will be aware that their diary is missing when writing a new entry. Returning the diary before their next entry clears the record and they'll never know it was taken. Taking a follower's diary by trading items will trigger a response making them aware that you took it.
 
 ### Automatic Writing 🆕
-Optionally, Physical Diaries will randomly select a configurable number of NPCs (3 default) to write a diary every day, based on how active their day was. You can also whitelist specific NPCs to always write a new entry every day. Configured in the MCM.
+Optionally, Physical Diaries will randomly select a configurable number of NPCs (3 default) to write a diary every day, based on how active their day was. You can also whitelist specific NPCs to always write a new entry every day. Generic NPCs such as guards and bandits are skipped by default, and you can keep specific NPCs or factions from ever being picked. Configured in the MCM.
 
 ### Bookmarks 🆕
 Pressing Home (default) in a diary shows a table of contents with that diary's entries, listed by date. Selecting an entry jumps directly to that page. This feature requires **Ink & Quill**. 

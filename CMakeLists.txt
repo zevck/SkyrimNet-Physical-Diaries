@@ -49,6 +49,7 @@ set(sources
     src/InterPluginAPI.cpp
     src/LegacyFiles.cpp
     src/Localization.cpp
+    src/NeverWrite.cpp
     src/NpcDiaries.cpp
     src/PapyrusAPI.cpp
     src/SaveFolder.cpp

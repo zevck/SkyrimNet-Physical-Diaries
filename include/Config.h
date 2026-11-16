@@ -129,16 +129,28 @@ namespace SkyrimNetDiaries {
         static constexpr IntSetting kNpcCloseBoost    { "NpcDiaries", "CloseBoost",    1,  0, 1  };
         // The save's daily writers write every day (the list itself is in the save).  docs/NPC_DIARIES.md
         static constexpr IntSetting kNpcDailyWriters  { "NpcDiaries", "DailyWriters",  1,  0, 1  };
-        static constexpr IntSetting kFontSizeTitle    { "Fonts",   "TitleSize",        18, 8, 24 };
+        // Random picks only from NPCs with the Unique flag: no generic guards, soldiers or bandits.
+        static constexpr IntSetting kNpcUniqueOnly    { "NpcDiaries", "UniqueOnly",    1,  0, 1  };
+        static constexpr IntSetting kFontSizeTitle   { "Fonts",   "TitleSize",        18, 8, 24 };
         static constexpr IntSetting kFontSizeDate     { "Fonts",   "DateSize",         16, 8, 24 };
         static constexpr IntSetting kFontSizeContent  { "Fonts",   "ContentSize",      14, 8, 24 };
         static constexpr IntSetting kFontSizeSmall    { "Fonts",   "SmallSize",        12, 8, 24 };
         // INI order.  Language (string) is written first in [General], FontFace last in [Fonts].
         static constexpr IntSetting kIntSettings[] = {
             kDebugLog, kShowDateHeaders, kEntriesPerVolume, kPlayerDiaryBooks, kDeleteKey, kNewEntryKey,
-            kNpcDiaries, kNpcDailyRandom, kNpcRunHour, kNpcCloseBoost, kNpcDailyWriters,
+            kNpcDiaries, kNpcDailyRandom, kNpcRunHour, kNpcCloseBoost, kNpcDailyWriters, kNpcUniqueOnly,
             kFontSizeTitle, kFontSizeDate, kFontSizeContent, kFontSizeSmall,
         };
+
+        // Lists (editor IDs, `Plugin|0xFormID|Name`), written after their section's numbers, so a list's section
+        // needs a row in kIntSettings.  docs/NPC_DIARIES.md#never-write
+        struct ListSetting { const char* section; const char* key; };
+        static constexpr ListSetting kNpcExcludeFactions { "NpcDiaries", "ExcludeFactions" };
+        static constexpr ListSetting kNpcNeverWrite      { "NpcDiaries", "NeverWrite" };
+        static constexpr ListSetting kListSettings[] = { kNpcExcludeFactions, kNpcNeverWrite };
+
+        std::string Get(const ListSetting& s) const { return GetString(s.section, s.key, ""); }
+        void Set(const ListSetting& s, std::string value) { settings_[std::string(s.section) + "." + s.key] = std::move(value); }
 
         int Get(const IntSetting& s) const {
             return std::clamp(GetInt(s.section, s.key, s.defaultValue), s.min, s.max);
@@ -188,9 +200,17 @@ namespace SkyrimNetDiaries {
                 // Build the whole file first, so a failure can't leave it half-written.
                 std::ostringstream out;
                 std::string currentSection;
+                const auto writeLists = [&](const std::string& section) {
+                    for (const auto& l : kListSettings) {
+                        if (section == l.section) out << l.key << " = " << Get(l) << "\n";
+                    }
+                };
                 for (const auto& s : kIntSettings) {
                     if (s.section != currentSection) {
-                        if (!currentSection.empty()) out << "\n";
+                        if (!currentSection.empty()) {
+                            writeLists(currentSection);
+                            out << "\n";
+                        }
                         out << "[" << s.section << "]\n";
                         currentSection = s.section;
                         if (currentSection == "General") {
@@ -200,6 +220,7 @@ namespace SkyrimNetDiaries {
                     }
                     out << s.key << " = " << Get(s) << "\n";
                 }
+                writeLists(currentSection);
                 out << "FontFace = " << GetFontFace() << "\n";  // [Fonts] is the last section
 
                 std::filesystem::create_directories(path.parent_path());
@@ -250,6 +271,9 @@ namespace SkyrimNetDiaries {
             SKSE::log::info("Config Settings:");
             for (const auto& s : kIntSettings) {
                 SKSE::log::info("  {}.{}: {}", s.section, s.key, Get(s));
+            }
+            for (const auto& l : kListSettings) {
+                SKSE::log::info("  {}.{}: {}", l.section, l.key, Get(l));
             }
         }
 

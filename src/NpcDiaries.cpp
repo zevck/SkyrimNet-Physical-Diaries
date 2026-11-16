@@ -21,6 +21,7 @@
 #include "Config.h"
 #include "Database.h"
 #include "Localization.h"
+#include "NeverWrite.h"
 #include "VolumeSync.h"
 
 #include <algorithm>
@@ -329,7 +330,7 @@ namespace SkyrimNetDiaries::NpcDiaries {
             if (!g.listed) SKSE::log::warn("[NpcDiaries] No activity data from SkyrimNet: only daily writers today");
             const bool closeBoost = Config::GetSingleton()->Get(Config::kNpcCloseBoost) != 0;
             std::vector<Candidate> pool;
-            int quiet = 0, unknown = 0, filtered = 0, wroteToday = 0, writtenUp = 0;
+            int quiet = 0, unknown = 0, filtered = 0, neverWrite = 0, wroteToday = 0, writtenUp = 0;
             for (const auto& a : g.actors) {
                 auto* actor = RE::TESForm::LookupByID<RE::Actor>(a.formId);
                 if (!actor) {
@@ -338,6 +339,9 @@ namespace SkyrimNetDiaries::NpcDiaries {
                     ++quiet;
                 } else if (!MayWrite(actor)) {
                     ++filtered;
+                } else if (const auto why = NeverWrite::ExcludedBy(actor); !why.empty()) {
+                    ++neverWrite;
+                    SKSE::log::debug("[NpcDiaries] {} (0x{:08X}): never write ({})", a.name, a.formId, why);
                 } else if (a.state == Gathered::State::WroteToday) {
                     ++wroteToday;
                 } else if (a.state == Gathered::State::WrittenUp) {
@@ -355,9 +359,9 @@ namespace SkyrimNetDiaries::NpcDiaries {
             SKSE::log::info("[NpcDiaries] Day {}: newest event {:.0f}, now {:.0f} ({} ms asking SkyrimNet)", day,
                             g.newestEvent, gameNow, g.ms);
             SKSE::log::info("[NpcDiaries] Day {}: {} actor(s) from SkyrimNet: {} quiet, {} not loaded as "
-                            "actors, {} filtered out, {} wrote today, {} written up, {} candidate(s); {} daily writer(s), "
-                            "{} more wrote today", day, g.actors.size(), quiet, unknown, filtered, wroteToday, writtenUp,
-                            pool.size(), writers.size(), writersWrote);
+                            "actors, {} filtered out, {} never write, {} wrote today, {} written up, {} candidate(s); "
+                            "{} daily writer(s), {} more wrote today", day, g.actors.size(), quiet, unknown, filtered,
+                            neverWrite, wroteToday, writtenUp, pool.size(), writers.size(), writersWrote);
             std::mt19937 rng{ std::random_device{}() };
             const auto random = PickWeighted(std::move(pool), Config::GetSingleton()->Get(Config::kNpcDailyRandom), rng);
 
@@ -556,6 +560,7 @@ namespace SkyrimNetDiaries::NpcDiaries {
     void OnDataLoaded() {
         g_skyrimNetBlacklist = RE::TESForm::LookupByEditorID<RE::TESFaction>("SkyrimNet_ActorBlacklistFaction");
         g_skyrimNetWhitelist = RE::TESForm::LookupByEditorID<RE::TESFaction>("SkyrimNet_ActorWhitelistFaction");
+        NeverWrite::OnDataLoaded();
         if (auto* ui = RE::UI::GetSingleton()) {
             static MenuSink sink;
             ui->AddEventSink<RE::MenuOpenCloseEvent>(&sink);

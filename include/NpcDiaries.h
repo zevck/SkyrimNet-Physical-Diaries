@@ -28,7 +28,7 @@
 // generation.  Optional and off by default.  See docs/NPC_DIARIES.md.
 namespace SkyrimNetDiaries::NpcDiaries {
 
-    // kDataLoaded: SkyrimNet's filter factions, the daily writers, the clock and the menu sink.
+    // kDataLoaded: SkyrimNet's filter factions, the Never Write lists, the clock and the menu sink.
     void OnDataLoaded();
 
     // The co-save: the game day the diaries last ran, and the daily writers.

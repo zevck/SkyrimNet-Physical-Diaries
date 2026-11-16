@@ -22,21 +22,27 @@ Code: `include/Config.h` (header-only singleton `SkyrimNetDiaries::Config`), `So
 | `[NpcDiaries] RunHour` | 22 | 12–23 | The game hour the day's diaries run; a sleep, wait, fast travel or carriage that passes it runs them then |
 | `[NpcDiaries] CloseBoost` | 1 | 0–1 | Followers and the spouse weigh double in the random picks |
 | `[NpcDiaries] DailyWriters` | 1 | 0–1 | The save's daily writers write every day; off keeps the list ([NPC_DIARIES.md](NPC_DIARIES.md#daily-writers)) |
+| `[NpcDiaries] UniqueOnly` | 1 | 0–1 | Random picks only from NPCs with the Unique flag: no generic guards, soldiers or bandits ([NPC_DIARIES.md](NPC_DIARIES.md#never-write)) |
+| `[NpcDiaries] ExcludeFactions` | *(empty)* | list | Members of these factions are never picked at random: editor IDs, comma-separated (`GuardDialogueFaction, GuardFactionWhiterun`), as the MCM writes them; `Plugin\|0xFormID` also works, for a faction without one |
+| `[NpcDiaries] NeverWrite` | *(empty)* | list | NPCs never picked at random, in every save: `Plugin\|0xFormID\|Name` entries (the reference's, its local FormID; the name is for the MCM and optional) |
 | `[Fonts] TitleSize` / `DateSize` / `ContentSize` / `SmallSize` | 18 / 16 / 14 / 12 | 8–24 | Sizes in the rendered markup |
 | `[Fonts] FontFace` | `$HandwrittenFont` | font name | `face=` in the rendered markup |
 
 **Every integer setting is one row in `Config::kIntSettings`**: section, key, default and range. Getters and setters clamp to that range, so a hand-edited INI can't feed out-of-range values to the code (`EntriesPerVolume = 0` used to loop forever), and a non-numeric value falls back to the default. `Save()` and the startup log walk the same table, so the defaults can't drift apart. `Save()` builds the whole file in memory before writing it, so a failure can't leave it half-written.
 
-**`Save()` writes only known keys.** A key that isn't in `kIntSettings` (or the two string settings, `Language` and `FontFace`) is **dropped from the file at the next startup**.
+**The lists are rows in `Config::kListSettings`** (section and key, read and written as one string), written after their section's numbers, so a list's section needs at least one row in `kIntSettings`. NPC diaries parse them at `kDataLoaded`, when plugin names resolve to FormIDs; an entry whose plugin isn't loaded is kept in the file.
+
+**`Save()` writes only known keys.** A key that isn't in `kIntSettings` or `kListSettings` (or the two string settings, `Language` and `FontFace`) is **dropped from the file at the next startup**.
 
 ## The MCM (`PhysicalDiaries_MCM`, `extends SKI_ConfigBase`)
 
-Listed as **Physical Diaries** ("SkyrimNet Physical Diaries" before 2.0.0). SkyUI keeps a menu's name from its first registration, so a save that already had the menu keeps the old name in the list. Settings and Maintenance have two columns (`SetCursorPosition(1)` starts the right one), Daily Writers fills left to right. `OnConfigOpen` sets the page list again (`SetPages`), since `OnConfigInit` runs once per save. Settings has volumes and fonts on the left, writing and NPC diaries on the right; Maintenance has reset on the left, logging on the right.
+Listed as **Physical Diaries** ("SkyrimNet Physical Diaries" before 2.0.0). SkyUI keeps a menu's name from its first registration, so a save that already had the menu keeps the old name in the list. Settings and Maintenance have two columns (`SetCursorPosition(1)` starts the right one), Daily Writers and Never Write fill left to right. `OnConfigOpen` sets the page list again (`SetPages`), since `OnConfigInit` runs once per save. Settings has volumes and fonts on the left, writing and NPC diaries on the right; Maintenance has reset on the left, logging on the right.
 
 | Page | Options |
 |---|---|
 | `$SNPD_PageSettings` | Entries per volume (slider); show date headers (toggle); Your Diary Books (toggle; its default button sets -1, by writing mode: Ink & Quill); font face (menu); four font-size sliders; under `$SNPD_HeaderWriting`: the tear-out and new-entry keys (key maps; disabled while writing is off, `IsWritingOn`); under `$SNPD_HeaderNpcDiaries`: NPCs write diaries (toggle), random writers per day (slider), writing hour (slider, shown `{0}:00`), favor followers and spouse (toggle); under `$SNPD_HeaderSkyrimNet`: two of **SkyrimNet's own** settings, Diary Generation (its `Diary` config `enabled`) and Diary Day Boundary (`respect_day_boundary`). Those two aren't in SNPD's INI: they show the value read through SkyrimNet's Papyrus `GetConfigBool` when the MCM opens (`RefreshSkyrimNetSettings` in `OnConfigOpen`; the answers normally arrive before the page is drawn) and are changed through its `PatchConfig`, which applies and saves SkyrimNet's config file (`NpcDiaries::Get/SetSkyrimNetDiarySetting`, behind the keys `SkyrimNetDiaries` and `SkyrimNetDayBoundary` of the same natives). The NPC Diaries options go through two generic natives, `GetNpcSetting` / `SetNpcSetting(key)`, which look the key up among the `[NpcDiaries]` entries of `kIntSettings`: a new `[NpcDiaries]` key needs no new native pair. |
 | `$SNPD_PageDailyWriters` | Write Every Day (toggle, `[NpcDiaries] DailyWriters`) and Add Targeted Actor; under a rule, the save's daily writers two to a row, each asking to be removed when selected ([NPC_DIARIES.md](NPC_DIARIES.md#daily-writers)) |
+| `$SNPD_PageNeverWrite` | Only Unique NPCs Write (toggle, `[NpcDiaries] UniqueOnly`); Add Targeted Actor and Add Faction by Editor ID (a text input, `OnOptionInputAccept`); under a header each, the excluded factions and the Never Write NPCs two to a row, each asking to be removed when selected. An NPC created during play can't be added (a message says why) ([NPC_DIARIES.md](NPC_DIARIES.md#never-write)) |
 | `$SNPD_PageMaintenance` | Reset All Diaries (confirm → `ResetAllDiaries`); debug logging (toggle) |
 
 Rebuilding the book text:
